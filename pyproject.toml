@@ -1,0 +1,63 @@
+[project]
+name = "flashocc"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = "==3.8.5"
+
+#Dependencies
+dependencies = [
+    "nuscenes-devkit",
+    "torch==1.10.0",
+    "torchvision==0.11.0",
+    "torchaudio==0.10.0",
+    # "mmcv-full==1.5.3",
+    "mmdet==2.25.1",
+    "mmsegmentation==0.25.0",
+    "lyft_dataset_sdk",
+    "networkx==2.2",
+    "numba==0.53.0",
+    "numpy==1.23.5",
+    "plyfile",
+    "scikit-image",
+    "tensorboard",
+    "trimesh==2.35.39",
+    # "setuptools",
+    "setuptools>=74.0.0",
+    "yapf==0.40.1",
+    # "mmdet3d",
+    # "projects",
+]
+
+[project.optional-dependencies]
+visu = [
+    "aid400-mcap",
+    "pyquaternion",
+]
+
+
+[tool.uv.sources]
+# nuscenes-devkit = { git = "https://github.boschdevcloud.com/bios-cr-aid/nuscenes-devkit.git" }
+torch = { index = "pytorch-cu111", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }
+torchvision = { index = "pytorch-cu111", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }
+# mmdet3d = { git = "https://github.com/open-mmlab/mmdetection3d.git", rev = "v1.0.0rc4" }
+# mmdetection3d = { workspace = true }
+# projects = { workspace = true }
+# uniception = { git = "https://github.com/castacks/UniCeption.git", rev = "f8395591fb0e1bd320c30f46932a84409d9d10a5"}
+# uniflowmatch = { git = "https://github.com/UniFlowMatch/UFM.git"}
+aid400-mcap = { git = "https://github.boschdevcloud.com/bios-cr-aid/per.visualization.git", rev = "d72ac6e0c37b466f75bfbe9a51092ee140e46a7b" }
+# aid400-mcap = { git = "https://github.boschdevcloud.com/bios-cr-aid/per.visualization.git", rev = "f1f1229707d07a7e552ca20e01175f16ca2b3630" }
+
+[[tool.uv.index]]
+name = "pytorch-cu111"
+url = "https://download.pytorch.org/whl/cu111"
+explicit = true
+
+# [tool.uv]
+# cache-dir = "./.uv_cache"
+# package = true
+
+# [tool.uv.workspace]
+# members = [
+#     "tools/data_converter",
+# ]

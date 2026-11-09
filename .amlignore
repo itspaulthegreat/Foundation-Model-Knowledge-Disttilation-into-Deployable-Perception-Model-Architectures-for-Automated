@@ -1,0 +1,50 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environments
+.venv/
+.venv_submit/
+venv/
+ENV/
+
+# Logs and outputs
+work_dirs/
+work_dirs_full/
+work_dirs_mini/
+logs/
+*.log
+*.err
+
+# Large data files
+.data/
+data/nuscenes/samples/
+data/nuscenes/sweeps/
+data/nuscenes/maps/
+data/nuscenes/v1.0-trainval/
+
+# Keep only essential data
+!data/nuscenes/gts/
+!data/nuscenes/*.pkl
+!data/nuscenes/annotations.json
+
+
+*.pth
+*.npz
+ckpts/
+
+# Git
+.git/
+.gitignore
+
+# IDE
+.vscode/
+.idea/
+
+# Temporary files
+*.swp
+*.swo
+*~
