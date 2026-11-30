@@ -1,148 +1,153 @@
-# FlashOcc: Fast and Memory-Efficient Occupancy Prediction via Channel-to-Height Plugin
+# FlashOcc with UFM Depth and Foundation Model Distillation
 
+**Arindam Paul · MSc thesis · University of Freiburg**
 
-<div align="left">
-  <img src="figs/performance_flashocc.jpg"  width="1500px" />
-</div><br/>
-* Please note that the FPS here is measured with RTX3090 TensorRT FP16.
+*Foundation Model Knowledge Distillation into Deployable Perception Model Architectures for Automated Driving*
 
-# Panoptic-FlashOcc: An Efficient Baseline to Marry Semantic Occupancy with Panoptic via Instance Center
+This project improves **camera-only 3D semantic occupancy prediction** by teaching FlashOcc two things during training: how far away visible surfaces are, and which visual features are useful for recognizing them. The model takes six surround-view camera images and predicts the semantic class of each voxel, including whether that voxel is free space.
 
-<div align="left">
-  <img src="figs/performance.png"  width="1500px"/>
-</div><br/>
-* Please note that the FPS here is measured with A100 GPU (PyTorch fp32 backend).
+The best fully augmented model reached **30.81 mIoU** on Occ3D-nuScenes, a **+1.04-point** gain over its matched baseline. The largest gain was **+3.43 points** when occupancy fine-tuning used 20% of the labeled training scenes. At inference, FlashOcc predicts occupancy from the six camera images and their calibration using its own learned depth estimates.
 
-## News
-- **2024.09.16** Technical Report: FlashOcc can be insert to Bevdet with 1.1ms consumption while facilitating each other.[![arXiv](https://img.shields.io/badge/arXiv-Paper-<COLOR>.svg)](https://arxiv.org/abs/2409.11160)
-- **2024.09.16** [Selected as reference algorithm for occupancy on horizon J6E/M](https://zhuanlan.zhihu.com/p/720461546)
-- **2024.06.10** Release the code for Panoptic-FlashOCC
-- **2024.04.17** Support for ray-iou metric
-- **2024.03.22** Release the code for FlashOCCV2
-- **2024.02.03** [Release the training code for FlashOcc on UniOcc](https://github.com/drilistbox/FlashOCC_on_UniOcc_and_RenderOCC)
-- **2024.01.20** [TensorRT Implement Writen In C++ With Cuda Acceleration](https://github.com/drilistbox/TRT_FlashOcc)
-- **2023.12.23** Release the quick testing code via TensorRT in MMDeploy.
-- **2023.11.28** Release the training code for FlashOCC.
+## Architecture
 
-<!-- - [History](./docs/en/news.md) -->
+```mermaid
+flowchart TD
+    A["Six surround-view images"] --> B["ResNet-50 image backbone"]
+    B --> C["Feature Pyramid Network"]
+    C --> D["LSS depth and context head"]
+    D --> E["Raw depth logits: 88 bins"]
+    D --> F["Image context features"]
+    E --> G["Softmax: depth probabilities"]
+    G --> H["Lift and Splat into bird's-eye view"]
+    F --> H
+    H --> I["2D BEV encoder and channel-to-height occupancy head"]
+    I --> J["3D semantic occupancy"]
 
-<!-- ## Introduction -->
-
-[![arXiv](https://img.shields.io/badge/arXiv-Paper-<COLOR>.svg)](https://arxiv.org/abs/2311.12058)
-[![arXiv](https://img.shields.io/badge/arXiv-Paper-<COLOR>.svg)](https://arxiv.org/pdf/2406.10527)
-[![arXiv](https://img.shields.io/badge/arXiv-Paper-<COLOR>.svg)](https://arxiv.org/abs/2409.11160)
-
-
-This repository is an official implementation of [FlashOCC](https://arxiv.org/abs/2311.12058) 
-
-<div align="center">
-  <img src="figs/overview.png"/>
-</div><br/>
-
-and [Panoptic-FlashOCC](https://arxiv.org/pdf/2406.10527)
-
-<div align="center">
-  <img src="figs/panoptic_flashOcc.jpg"/>
-</div><br/>
-
-
-## Main Results
-### 1. FlashOCC
-|                                               Config                                                | Backbone | Input <br/>Size |  mIoU   |            FPS<br/>(Hz)            |                                             Flops<br/>(G)                                             |                                           Params<br/>(M)                                           |                                Model                                |                                              Log                                               |
-|:---------------------------------------------------------------------------------------------------|:--------:|:----------:|:-------:|:-----------------------------:|:------------------------------------------------------------------------------------------------:|:---------------------------------------------------------------------------------------------:|:-------------------------------------------------------------------:|:----------------------------------------------------------------------------------------------:|
-|                 [**BEVDetOCC (1f)**](projects/configs/bevdet_occ/bevdet-occ-r50.py)                 |   R50    |  256x704   |  31.60  |             92.1              |  [241.76](doc/mmdeploy_test.md)   |  [29.02](doc/mmdeploy_test.md)  |                                            [gdrive]()                                            |                                            [log]()                                            |
-|                 [**M0: FlashOCC (1f)**](projects/configs/flashocc/flashocc-r50.py)                  |   R50    |  256x704   |  31.95  | [197.6](doc/mmdeploy_test.md) |   [154.1](doc/mmdeploy_test.md)   |  [39.94](doc/mmdeploy_test.md)  |   [gdrive](https://drive.google.com/file/d/14my3jdqiIv6VIrkozQ6-ruEcBOPVlWGJ/view?usp=sharing)   |   [log](https://drive.google.com/file/d/1E-kaHxbTr6s3Qn70vhKpwJM8kejoNFxQ/view?usp=sharing)   |
-|                 [**M1: FlashOCC (1f)**](projects/configs/flashocc/flashocc-r50.py)                  |   R50    |  256x704   |  32.08  | [152.7](doc/mmdeploy_test.md) |  [248.57](doc/mmdeploy_test.md)   |  [44.74](doc/mmdeploy_test.md)  | [gdrive](https://drive.google.com/file/d/1k9BzXB2nRyvXhqf7GQx3XNSej6Oq6I-B/view?usp=drive_link)  | [log](https://drive.google.com/file/d/1NRm27wVZMSUylmZxsMedFSLr7729YEAV/view?usp=drive_link)  |
-|       [**BEVDetOCC-4D-Stereo (2f)**](projects/configs/bevdet_occ/bevdet-occ-r50-4d-stereo.py)       |   R50    |  256x704   |  36.1   |               -               |                -                |                -                |                [baidu](https://pan.baidu.com/s/1237QyV18zvRJ1pU3YzRItw?pwd=npe1)                 |                [log](https://pan.baidu.com/s/1237QyV18zvRJ1pU3YzRItw?pwd=npe1)                |
-|        [**M2:FlashOCC-4D-Stereo (2f)**](projects/configs/flashocc/flashocc-r50-4d-stereo.py)        |   R50    |  256x704   |  37.84  |               -               |                -                |                -                | [gdrive](https://drive.google.com/file/d/12WYaCdoZA8-A6_oh6vdLgOmqyEc3PNCe/view?usp=drive_link)  | [log](https://drive.google.com/file/d/1eYvu9gUSQ7qk7w7lWPLrZMB0O2uKQUk3/view?usp=drive_link)  |
-| [**BEVDetOCC-4D-Stereo (2f)**](projects/configs/bevdet_occ/bevdet-occ-stbase-4d-stereo-512x1408.py) |  Swin-B  |  512x1408  |  42.0   |               -               |                -                |                -                |                [baidu](https://pan.baidu.com/s/1237QyV18zvRJ1pU3YzRItw?pwd=npe1)                 |                [log](https://pan.baidu.com/s/1237QyV18zvRJ1pU3YzRItw?pwd=npe1)                |
-|    [**M3:FlashOCC-4D-Stereo (2f)**](projects/configs/flashocc/flashocc-stbase-4d-stereo-512x1408_4x4_2e-4.py)     |  Swin-B  | 512x1408   |   43.52 |               -               | [1490.77](doc/mmdeploy_test.md) | [144.99](doc/mmdeploy_test.md)  | [gdrive](https://drive.google.com/file/d/1f6E6Bm6enIJETSEbfXs57M0iOUU997kU/view?usp=drive_link)  | [log](https://drive.google.com/file/d/1tch-YK4ROGDGNmDcN5FZnOAvsbHe-iSU/view?usp=drive_link)  |
-
-FPS are tested via TensorRT on 3090 with FP16 precision. Please refer to Tab.2 in paper for the detail model settings for M-number.
-
-### 2. Panoptic-FlashOCC
-**In Panoptic-FlashOCC, we have made the following 3 adjustments to FlashOCC**:
-- Without using camera mask for training. This is because its use significantly improves the prediction performance in the visible region, but at the expense of prediction in the invisible region.
-- Using category balancing.
-- Using stronger loss settings.
-- Introducing instance center for panoptic occupancy
-
-**More results for different configurations will be released soon.**
-
-|                                      Config                                      | Backbone | Input <br/>Size  | RayIou | RayPQ |  mIoU  | FPS<br/>(Hz) |         Flops<br/>(G)          |        Params<br/>(M)         |                                              Model                                              |                                             Log                                              |
-|:--------------------------------------------------------------------------------|:--------:|:-----------:|:-------:|:------:|:------:|:------------:|:------------------------------:|:-----------------------------:|:-----------------------------------------------------------------------------------------------:|:--------------------------------------------------------------------------------------------:|
-|          [**M1: FlashOCC (1f)**](projects/configs/flashocc/flashocc-r50.py)          |   R50    |   256x704   |    -    | - | 15.41  |     -     | [248.57](doc/mmdeploy_test.md) | [44.74](doc/mmdeploy_test.md) |                                           [gdrive](https://drive.google.com/file/d/14XsvjSwp-vLpy_eBZzvKo3MAh-YWRHcu/view?usp=drive_link)                                            |                                           [log](https://drive.google.com/file/d/1cTDoauEmjhK9fReLDcA2zPZx4a6X3U1-/view?usp=drive_link)                                            |
-| [**Panoptic-FlashOCC-Depth-tiny (1f)**](projects/configs/panoptic-flashocc/panoptic-flashocc-r50-depth-tiny.py) |   R50    |   256x704   |  34.57  | - | 28.83  |     43.9     | [175.00](doc/mmdeploy_test.md) | [45.32](doc/mmdeploy_test.md) | [gdrive](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) | [log](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) |
-| [**Panoptic-FlashOCC-Depth-tiny-Pano (1f)**](projects/configs/panoptic-flashocc/panoptic-flashocc-r50-depth-tiny-pano.py) |   R50    |   256x704   |  34.81  | 12.9 | 29.14  |     39.8     | [175.00](doc/mmdeploy_test.md) | [45.32](doc/mmdeploy_test.md) | [gdrive](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) | [log](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) |
-| [**Panoptic-FlashOCC-Depth (1f)**](projects/configs/panoptic-flashocc/panoptic-flashocc-r50-depth.py) |   R50    |   256x704   |  34.93  | - |  28.91 |     38.7     | [269.47](doc/mmdeploy_test.md) | [50.12](doc/mmdeploy_test.md) | [gdrive](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) | [log](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) |
-| [**Panoptic-FlashOCC-Depth-Pano (1f)**](projects/configs/panoptic-flashocc/panoptic-flashocc-r50-depth-pano.py) |   R50    |   256x704   |  35.22  | 13.2 |  29.39 |     35.2     | [269.47](doc/mmdeploy_test.md) | [50.12](doc/mmdeploy_test.md) | [gdrive](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) | [log](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) |
-| [**Panoptic-FlashOCC-4D-Depth (2f)**](projects/configs/panoptic-flashocc/panoptic-flashocc-r50-depth4d.py) |   R50    |   256x704   |  35.99  | - |  29.57 |     35.9     |               -                |               -               | [gdrive](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) | [log](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) |
-| [**Panoptic-FlashOCC-4D-Depth-Pano (2f)**](projects/configs/panoptic-flashocc/panoptic-flashocc-r50-depth4d-pano.py) |   R50    |   256x704   |  36.76  | 14.5 |  30.31 |     30.4     |               -                |               -               | [gdrive](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) | [log](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) |
-| [**Panoptic-FlashOCC-4DLongterm-Depth (8f)**](projects/configs/panoptic-flashocc/panoptic-flashocc-r50-depth4d-longterm8f.py) |   R50    |   256x704   |  38.51  | - |  31.49 |     35.6     |               -                |               -               | [gdrive](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) | [log](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) |
-| [**Panoptic-FlashOCC-4DLongterm-Depth-Pano (8f)**](projects/configs/panoptic-flashocc/panoptic-flashocc-r50-depth4d-longterm8f.py) |   R50    |   256x704   |  38.50  | 16.0 | 31.57 |     30.2     |               -                |               -               | [gdrive](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) | [log](https://drive.google.com/drive/folders/1cgCsbXgikoP10lj6DBC7Le9C-UOCIxlN?usp=sharing) |
-
-* Please note that the FPS here is measured with A100 GPU (PyTorch fp32 backend).
-
-## Get Started
-1. [Environment Setup](doc/install.md)
-2. [Model Training](doc/model_training.md)
-3. [Quick Test Via TensorRT In MMDeploy](doc/mmdeploy_test.md)
-
-| Backend  | mIOU  | FPS(Hz) |
-|----------|-------|---------|
-| PyTorch-FP32                                    | 31.95 |    -  |
-| TRT-FP32                                        | 30.78 |  96.2 |
-| TRT-FP16                                        | 30.78 | 197.6 |
-| TRT-FP16+INT8(PTQ)                              | 29.60 | 383.7 |
-| TRT-INT8(PTQ)                                   | 29.59 | 397.0 |
-
-4. [Visualization](doc/visualization.md)
- * [flashocc] : A detail video can be found at [baidu](https://pan.baidu.com/s/1xfnFsj5IclpjJxIaOlI6dA?pwd=gype)
-<div align="center">
-  <img src="figs/visualization.png"/>
-</div><br/>
-
- * [panoptic-flashocc] : first row is our prediction and second row is gt.
-<div align="center">
-  <img src="figs/sem.png"/>
-</div><br/>
-
-<div align="center">
-  <img src="figs/pano.png"/>
-</div><br/>
-
-
-5. [TensorRT Implement Writen In C++ With Cuda Acceleration](https://github.com/drilistbox/TRT_FlashOcc)
-
-
-## Acknowledgement
-Many thanks to the authors of [BEVDet](https://github.com/HuangJunJie2017/BEVDet), [FB-BEV](https://github.com/NVlabs/FB-BEV.git),
-[RenderOcc](https://github.com/pmj110119/RenderOcc.git) and [SparseBEV](https://github.com/MCG-NJU/SparseBEV.git)
-
-## Bibtex
-If this work is helpful for your research, please consider citing the following BibTeX entry.
-
+    K["Offline UFM correspondences"] -.-> L["Triangulated depth and validity mask"]
+    L -.-> M["Masked depth loss"]
+    E -.-> M
+    N["Frozen teacher features"] -.-> P["Feature distillation loss"]
+    B -.-> P
 ```
-@article{yu2024ultimatedo,
-  title={UltimateDO: An Efficient Framework to Marry Occupancy Prediction with 3D Object Detection via Channel2height},
-  author={Yu, Zichen and Shu, Changyong},
-  journal={arXiv preprint arXiv:2409.11160},
-  year={2024}
-}
 
-@article{yu2024panoptic,
-  title={Panoptic-FlashOcc: An Efficient Baseline to Marry Semantic Occupancy with Panoptic via Instance Center},
-  author={Yu, Zichen and Shu, Changyong and Sun, Qianpu and Linghu, Junjie and Wei, Xiaobao and Yu, Jiangyong and Liu, Zongdai and Yang, Dawei and Li, Hui and Chen, Yan},
-  journal={arXiv preprint arXiv:2406.10527},
-  year={2024}
-}
+Solid arrows show the prediction path. Dashed arrows show the two auxiliary training losses.
 
-@article{yu2023flashocc,
-      title={FlashOcc: Fast and Memory-Efficient Occupancy Prediction via Channel-to-Height Plugin}, 
-      author={Zichen Yu and Changyong Shu and Jiajun Deng and Kangjie Lu and Zongdai Liu and Jiangyong Yu and Dawei Yang and Hui Li and Yan Chen},
-      year={2023},
-      eprint={2311.12058},
-      archivePrefix={arXiv},
-      primaryClass={cs.CV}
-}
+| Training signal | How the target is produced | Where it supervises FlashOcc |
+| --- | --- | --- |
+| **UFM-derived metric depth** | UFM matches pixels between consecutive frames. The preprocessing pipeline triangulates the matches using known vehicle motion and camera calibration, then filters them using covisibility and reprojection error. | The view transformer's **raw depth logits**, before softmax and Lift. Valid depths are mapped to 88 bins spanning 1–45 m in 0.5 m steps. Lift uses FlashOcc's own predicted probabilities to place image features into 3D. |
+| **Cached UFM/DINOv2 or DINOv3 ViT features** | Teacher feature maps are extracted offline and loaded from disk during training. | The ResNet-50 `layer3` feature map, after aligning the teacher and student feature grids and channels as needed. |
+| **Online DINOv3 ConvNeXt features** | A frozen teacher extracts features from the same augmented images seen by the student. | The same ResNet-50 `layer3` feature map, using the configured loss, such as cosine similarity or Pearson Knowledge Distillation (PKD). |
+
+For the thesis ResNet-50 configuration, each image is **256 × 704** pixels. The image backbone's `layer3` feature map is **1,024 × 16 × 44** per camera. The depth head produces **88 × 16 × 44** logits per camera. The occupancy head predicts **18 labels** over a **200 × 200 × 16** voxel grid.
+
+The main engineering work was aligning offline depth and feature targets with the student's image geometry, loading DINOv3 ConvNeXt weights inside the legacy PyTorch/OpenMMLab training stack, and supporting two-stage training with consistent scene splits and checkpoint evaluation.
+
+## Results
+
+Results are on the **Occ3D-nuScenes validation split** using epoch-24 exponential moving average (EMA) checkpoints. mIoU averages the class IoUs over the 17 occupied classes on camera-visible voxels. Gains are in mIoU points relative to the baseline with the same augmentation and occupancy-label budget.
+
+| Training setting | Best recipe in this setting | Baseline | mIoU | Gain |
+| --- | --- | ---: | ---: | ---: |
+| 100% labeled scenes, no augmentation | ConvNeXt-Small cosine distillation + UFM depth | 28.14 | **29.77** | **+1.63** |
+| 100% labeled scenes, full augmentation | ConvNeXt-Base with PKD | 29.77 | **30.81** | **+1.04** |
+| 20% labeled scenes, no augmentation | ConvNeXt-Large pretraining + continued distillation during fine-tuning | 17.81 | **21.24** | **+3.43** |
+| 70% labeled scenes, no augmentation | ConvNeXt-Large pretraining + continued distillation during fine-tuning | 24.31 | **27.47** | **+3.16** |
+
+In the two-stage runs, Stage 1 uses camera data from all training scenes for auxiliary supervision. The percentages refer to the scenes with occupancy supervision in Stage 2. Cached UFM/DINOv2 feature distillation reduced mIoU against its matched baselines. At the 20% label budget, the relative ranking of depth-only and ConvNeXt-only pretraining changed when a different scene subset was selected.
+
+## Setup and data
+
+Run the commands below from the repository root in a Linux CUDA environment. The thesis code uses the legacy stack with Python 3.8.5, PyTorch 1.10, MMCV 1.5.3, MMDetection 2.25.1, and MMDetection3D `v1.0.0rc4`. Follow the [environment setup guide](doc/install.md) for the dependencies and the custom CUDA operators under `projects/`.
+
+Prepare the nuScenes train/validation data, the Occ3D occupancy labels, and the BEVDet metadata files:
+
+```text
+data/nuscenes/
+├── samples/
+├── sweeps/
+├── v1.0-trainval/
+├── gts/
+│   └── <scene_name>/<sample_token>/labels.npz
+├── bevdetv2-nuscenes_infos_train.pkl
+└── bevdetv2-nuscenes_infos_val.pkl
 ```
+
+Use [`tools/create_data_bevdet.py`](tools/create_data_bevdet.py) to generate the metadata. The script uses `.data/nuscenes_dataset` as its input root and `.data/cache` as its output directory by default. Set those paths for your machine and place the resulting `.pkl` files in the directory expected by your configs.
+
+Teacher weights, UFM preprocessing outputs, and experiment checkpoints are external inputs. Update the following paths for the recipe you run:
+
+| Input | Config field | Expected format |
+| --- | --- | --- |
+| UFM depth cache | `ufm_depth_root` in the `LoadUFMDepth` pipeline step | `<scene_name>/<timestamp>_<camera>_depth.npz` with `depth` and `valid` arrays |
+| DINOv3 ConvNeXt weights | `model.convnext_teacher.local_model_path` | Local model snapshot containing `config.json` and `model.safetensors` |
+| Stage-1 EMA weights | `load_from` in the Stage-2 config | `epoch_30_ema.pth` from the matching pretraining run |
+
+## Training and evaluation
+
+### Train the full-data baseline
+
+```bash
+export PYTHONPATH="$PWD:$PWD/projects${PYTHONPATH:+:$PYTHONPATH}"
+CFG=projects/configs/flashocc/full
+
+python tools/train.py "$CFG/1-flashocc-r50-full-ufm-resize-baseline.py" \
+  --work-dir work_dirs/baseline --seed 0
+
+python tools/test.py "$CFG/1-flashocc-r50-full-ufm-resize-baseline.py" \
+  work_dirs/baseline/epoch_24_ema.pth --eval mIoU
+```
+
+Config `1` uses UFM-compatible image resizing and trains with occupancy supervision alone.
+
+### Run the 20%-labeled-scene experiment
+
+Stage 1 trains with ConvNeXt-Large feature supervision across the training scenes. Stage 2 initializes from the Stage-1 EMA checkpoint, trains on the fixed 20% labeled subset, and keeps the teacher active during fine-tuning. This is the **F4** recipe.
+
+```bash
+TEACHER=/absolute/path/to/dinov3_convnext_large_snapshot
+
+python tools/train.py "$CFG/48-flashocc-r50-full-pretrain-convnext-large-cosine.py" \
+  --work-dir work_dirs/stage1_convnext_large --seed 0 \
+  --cfg-options "model.convnext_teacher.local_model_path=$TEACHER"
+
+python tools/train.py "$CFG/55-flashocc-r50-full-finetune-convnext-f4-distill.py" \
+  --work-dir work_dirs/f4_20pct --seed 0 \
+  --cfg-options \
+    load_from=work_dirs/stage1_convnext_large/epoch_30_ema.pth \
+    "model.convnext_teacher.local_model_path=$TEACHER"
+
+python tools/test.py "$CFG/55-flashocc-r50-full-finetune-convnext-f4-distill.py" \
+  work_dirs/f4_20pct/epoch_24_ema.pth --eval mIoU \
+  --cfg-options "model.convnext_teacher.local_model_path=$TEACHER"
+```
+
+The evaluation command uses the training config, which constructs the teacher during model initialization. For student-only evaluation, set `model.convnext_teacher` to `None` in a copy of the config and load the same student checkpoint.
+
+### Key experiment configs
+
+| Experiment | Config |
+| --- | --- |
+| Full-data, fully augmented baseline | [`flashocc-r50-full.py`](projects/configs/flashocc/flashocc-r50-full.py) |
+| Full-data UFM depth only | [`15`](projects/configs/flashocc/full/15-flashocc-r50-full-distill-ufm-depth-weight-0p01.py) |
+| Full-data ConvNeXt-Small + UFM depth | [`30`](projects/configs/flashocc/full/30-flashocc-r50-full-convnext-and-depth.py) |
+| Fully augmented ConvNeXt-Base + PKD | [`44`](projects/configs/flashocc/full/44-flashocc-r50-full-distill-convnext-base-pkd-augmented.py) |
+| UFM-depth Stage-1 pretraining | [`50`](projects/configs/flashocc/full/50-flashocc-r50-full-pretrain-ufm-depth.py) |
+| Matched 20% and 70% occupancy baselines | [`28`](projects/configs/flashocc/full/28-flashocc-r50-full-baseline-scene-low-regime.py), [`87`](projects/configs/flashocc/full/87-flashocc-r50-full-baseline-scene-low-regime-70pct.py) |
+| ConvNeXt-Large F4 at 70% | [`92`](projects/configs/flashocc/full/92-flashocc-r50-full-finetune-convnext-f4-distill-70pct.py) |
+
+## Implementation
+
+| Component | Source |
+| --- | --- |
+| Image encoder and LSS view transformer | [`bevdet.py`](projects/mmdet3d_plugin/models/detectors/bevdet.py), [`view_transformer.py`](projects/mmdet3d_plugin/models/necks/view_transformer.py) |
+| Occupancy detector and auxiliary-loss integration | [`bevdet_occ.py`](projects/mmdet3d_plugin/models/detectors/bevdet_occ.py) |
+| UFM and cached feature loaders | [`loading.py`](projects/mmdet3d_plugin/datasets/pipelines/loading.py) |
+| Masked depth losses and teacher feature alignment | [`ufm_depth_loss.py`](projects/mmdet3d_plugin/models/losses/ufm_depth_loss.py), [alignment notes](doc/distillation_alignment_pipeline.md) |
+| Online DINOv3 ConvNeXt teacher | [`convnext_teacher.py`](projects/mmdet3d_plugin/models/utils/convnext_teacher.py) |
+| UFM depth preprocessing and supervision | [UFM depth pipeline](doc/ufm_depth_pipeline.md) |
+
+## Credits and license
+
+This thesis implementation builds on [FlashOcc by Yu et al.](https://arxiv.org/abs/2311.12058). It uses [UFM by Zhang et al.](https://arxiv.org/abs/2506.09278) for image correspondence and [DINOv3 by Siméoni et al.](https://arxiv.org/abs/2508.10104) for feature guidance. Evaluation uses the [Occ3D-nuScenes benchmark](https://github.com/Tsinghua-MARS-Lab/Occ3D).
+
+The repository includes the [Apache 2.0 license](LICENSE). Datasets and pretrained weights are subject to their respective licenses and terms.
