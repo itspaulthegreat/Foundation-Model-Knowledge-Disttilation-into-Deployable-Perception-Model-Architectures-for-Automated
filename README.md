@@ -1,6 +1,6 @@
 # FlashOcc with UFM Depth and Foundation Model Distillation
 
-**Arindam Paul · MSc thesis · University of Freiburg**
+**Arindam Paul**
 
 *Foundation Model Knowledge Distillation into Deployable Perception Model Architectures for Automated Driving*
 
